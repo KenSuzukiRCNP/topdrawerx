@@ -6,6 +6,7 @@
 
     SET PAGE 9 7                 the page itself, in inches
     SET WINDOW X 1 TO 5 Y 4 TO 7 put this frame exactly there, in inches
+    SET WINDOW X 1 TO 5          one axis at a time, as old files write it
     SET WINDOW OFF               back to the zone (or the whole page)
 
     NEW PAGE                     start a page, leaving the rest of the zone
@@ -21,6 +22,7 @@ quarter-size.  ``SET PAGE`` is how you get room.
 
 from __future__ import annotations
 
+from ..display import MARGINS
 from ..errors import ArgumentError
 from ..lexer import Token
 from ..registry import COMMANDS, SETTERS
@@ -28,6 +30,11 @@ from ..session import Context
 from ._util import strip_noise
 
 AXES = {"X": 0, "Y": 1}
+
+#: Room left outside a window when the page has to grow to hold it.  A window
+#: is where the *frame* goes; the numbers and titles live outside it, and a
+#: frame flush against the edge of the paper loses them.
+PAGE_MARGIN = 0.8
 
 
 @COMMANDS.define("ZONE", min_abbrev=3, usage="ZONE <columns> <rows> | ZONE OFF")
@@ -82,15 +89,44 @@ def set_window(ctx: Context, args: list[Token]) -> None:
             raise ArgumentError("SET WINDOW: say which axis first, e.g. X 1 TO 5")
         values[axis].append(tok.value)
 
-    if len(values["X"]) != 2 or len(values["Y"]) != 2:
-        raise ArgumentError("SET WINDOW needs X <x0> TO <x1> Y <y0> TO <y1>, in inches")
     page = ctx.state.page
+    # One axis at a time is allowed, because old files write the two halves on
+    # separate lines -- and some name only one axis at all.  Whatever is not
+    # named keeps what it had, or, on the first SET WINDOW, takes the page with
+    # the standard margins: the numbers and titles have to go somewhere, and a
+    # frame flush against the paper is a frame with no labels.
+    left, bottom, right, top = MARGINS
+    current = ctx.state.window or (
+        left * page.width,
+        bottom * page.height,
+        (1.0 - right) * page.width,
+        (1.0 - top) * page.height,
+    )
+    for name, (lo, hi) in (("X", (0, 2)), ("Y", (1, 3))):
+        if not values[name]:
+            values[name] = [current[lo], current[hi]]
+        elif len(values[name]) != 2:
+            raise ArgumentError(
+                f"SET WINDOW {name} needs two numbers in inches, e.g. {name} 1 TO 5"
+            )
     x0, x1 = values["X"]
     y0, y1 = values["Y"]
-    for name, hi, extent in (("X", max(x0, x1), page.width), ("Y", max(y0, y1), page.height)):
-        if hi > extent + 1e-9:
-            ctx.warn(
-                f"SET WINDOW {name} reaches {hi:g}in on a {extent:g}in page; "
-                "SET PAGE first if that was not deliberate"
-            )
+    # A window bigger than the page can only crop the figure, and it is what
+    # every old file does: the plotter's paper was about 10 x 8 inches and the
+    # files were written for it.  Grow the page to fit rather than cutting the
+    # frame off, and say so, since the page is a physical thing the user may
+    # care about.
+    grown = []
+    if max(x0, x1) > page.width + 1e-9:
+        page.width = max(x0, x1) + PAGE_MARGIN
+        grown.append(f"{page.width:g}in wide")
+    if max(y0, y1) > page.height + 1e-9:
+        page.height = max(y0, y1) + PAGE_MARGIN
+        grown.append(f"{page.height:g}in tall")
+    if grown:
+        ctx.warn(
+            "SET WINDOW reaches past the page; grew it to "
+            + " and ".join(grown)
+            + " (SET PAGE to choose the size yourself)"
+        )
     ctx.state.window = (x0, y0, x1, y1)

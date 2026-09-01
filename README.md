@@ -132,14 +132,16 @@ Unicode and maths, the plotter settings are accepted and ignored, and the legacy
 symbol codes work:
 
 ```
-TITLE TOP 'K2-3P R D2-3X0C12+3'      →   K⁻p → D⁻Ξ_c⁺
+TITLE TOP 'K0-1P R D0-1X2C30+1'      →   K⁻p → D⁻Ξ_c⁺
 CASE     ' X XL W  X XFXLXX X'
 ```
 
 `SET FILE INPUT run411.dat` works, so a figure that keeps its numbers in the
 file next door plots without being touched; names resolve beside the file that
 mentions them, and a shared `_frame.top` full of axis settings is pulled in the
-same way.
+same way. So do the spellings those files are made of — `JOIN RED`, `SET SYMBOL
+9P SIZE=1`, `SET AXIS ALL OFF`, `PLOT AXIS`, `FIT POLY ORDER=1 CURVE` followed
+by `JOIN`, `SET WINDOW X 1 TO 5` on a line of its own.
 
 Commands topdrawerx does not know are skipped with a note, and the file still
 plots; `--strict` turns that off. `tdx --report <files>` runs a directory of old
@@ -160,7 +162,7 @@ constraint and the 2026 user disagree, the user wins.
 
 ## Status and scope
 
-Version 0.x: working, tested (216 tests), and used for real figures, but the
+Version 0.x: working, tested (267 tests), and used for real figures, but the
 grammar may still move. Planned next: `CONTOUR` with simple 3-D data, then a
 numpy API and a Jupyter cell magic. Deliberately not planned:
 control flow (`IF`, `REPEAT`) — Python is the better scripting language and the

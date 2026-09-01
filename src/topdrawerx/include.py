@@ -24,7 +24,7 @@ from __future__ import annotations
 import pathlib
 
 from .errors import TdxError
-from .lexer import LineKind, classify
+from .lexer import LineKind, classify, join_continuations
 from .registry import COMMANDS
 
 MAX_DEPTH = 8
@@ -71,7 +71,7 @@ def include(ctx, name: str) -> None:
 
 def _run_lines(ctx, text: str, path: pathlib.Path) -> None:
     outer_lineno = ctx.lineno
-    for lineno, raw in enumerate(text.splitlines(), start=1):
+    for lineno, raw in join_continuations(text):
         kind, tokens = classify(raw)
         if kind in (LineKind.BLANK, LineKind.COMMENT):
             continue

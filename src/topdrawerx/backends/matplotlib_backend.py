@@ -135,6 +135,26 @@ def apply_axis_furniture(frame: Frame, ax) -> None:
     )
 
 
+def _text_transform(item: Text, ax):
+    """The transform for a placed string's coordinate system.
+
+    ``page`` is inches from the bottom left of the *paper*, which is what a
+    bare pair of numbers meant on a plotter; matplotlib spells that
+    ``dpi_scale_trans``, and it deliberately ignores where the axes sit.
+    """
+    if item.coords == "frame":
+        return ax.transAxes
+    if item.coords == "page":
+        return ax.get_figure().dpi_scale_trans
+    return ax.transData
+
+
+def apply_border(frame: Frame, ax) -> None:
+    """The frame's own lines — ``SET AXIS``."""
+    for side, spine in ax.spines.items():
+        spine.set_visible(frame.border.on.get(side.upper(), True))
+
+
 def draw_legend(frame: Frame, ax) -> None:
     """Draw the key, if anything asked to be in it.
 
@@ -202,7 +222,7 @@ def draw_frame(frame: Frame, ax) -> None:
                 fmt="none",
                 ecolor=item.color,
                 elinewidth=item.width,
-                capsize=0,
+                capsize=item.cap,
             )
         elif isinstance(item, Polygon):
             ax.fill(
@@ -254,7 +274,7 @@ def draw_frame(frame: Frame, ax) -> None:
                 ha=item.align,
                 va="baseline",
                 fontfamily=frame.font,
-                transform=ax.transAxes if item.frame_coords else ax.transData,
+                transform=_text_transform(item, ax),
             )
 
     xlim, ylim = frame.resolved_limits()
@@ -275,6 +295,7 @@ def draw_frame(frame: Frame, ax) -> None:
         ax.yaxis.set_major_locator(MaxNLocator(steps=[1, 2, 5, 10]))
 
     apply_axis_furniture(frame, ax)
+    apply_border(frame, ax)
 
     titles = frame.titles
     font = {"fontfamily": frame.font}

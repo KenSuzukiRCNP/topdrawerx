@@ -182,3 +182,31 @@ def scan_line(raw: str, lineno: int | None = None) -> Line:
 def scan(text: str) -> list[Line]:
     """Classify and tokenize a whole script."""
     return [scan_line(raw, i) for i, raw in enumerate(text.splitlines(), start=1)]
+
+
+def join_continuations(text: str) -> list[tuple[int, str]]:
+    """Split *text* into logical lines, folding backslash continuations.
+
+    A long ``TITLE`` with its ``CASE`` line under it does not fit in eighty
+    columns any more than it did in 1978, and old files break it with a
+    trailing backslash.  Each logical line is returned with the number of the
+    physical line it started on, so an error still points where the user looks.
+    """
+    lines: list[tuple[int, str]] = []
+    pending: list[str] = []
+    start = 1
+    for lineno, raw in enumerate(text.splitlines(), start=1):
+        body = raw.rstrip()
+        if body.endswith("\\"):
+            if not pending:
+                start = lineno
+            pending.append(body[:-1])
+            continue
+        if pending:
+            lines.append((start, "".join([*pending, raw])))
+            pending = []
+            continue
+        lines.append((lineno, raw))
+    if pending:  # a trailing backslash with nothing after it
+        lines.append((start, "".join(pending)))
+    return lines

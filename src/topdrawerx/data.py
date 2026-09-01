@@ -70,13 +70,25 @@ class DataBuffer:
     order: tuple[str, ...] = ("X", "Y")
     rows: list[list[float]] = field(default_factory=list)
     sealed: bool = False
+    #: A dataset handed to the next drawing verb in place of the rows -- how
+    #: ``FIT ... CURVE`` gives its curve to a following ``JOIN``.  Kept apart
+    #: from ``rows`` so that the columns the user declared with ``SET ORDER``
+    #: survive: the file usually re-reads its data straight after.
+    handed: "DataSet | None" = None
 
     def set_order(self, roles: tuple[str, ...]) -> None:
         self.order = tuple(r.upper() for r in roles)
         self.rows = []
         self.sealed = False
+        self.handed = None
+
+    def hand(self, xs: list[float], ys: list[float]) -> None:
+        """Offer *xs*, *ys* to the next drawing verb instead of the rows."""
+        self.handed = DataSet(order=("X", "Y"), rows=[[x, y] for x, y in zip(xs, ys)])
 
     def add_row(self, values: list[float], lineno: int | None = None) -> None:
+        # Fresh numbers mean the user has moved on; a curve nobody drew lapses.
+        self.handed = None
         if self.sealed:
             self.rows = []
             self.sealed = False
@@ -90,12 +102,16 @@ class DataBuffer:
 
     def seal(self) -> None:
         self.sealed = True
+        self.handed = None
 
     def clear(self) -> None:
         self.rows = []
         self.sealed = False
+        self.handed = None
 
     def snapshot(self) -> DataSet:
+        if self.handed is not None:
+            return self.handed
         if not self.rows:
             raise DataError("no data: give some numbers before a drawing command")
         return DataSet(order=tuple(self.order), rows=[list(r) for r in self.rows])

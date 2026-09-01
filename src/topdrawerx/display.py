@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .state import Labels, Legend, Page, State, TITLE_SLOTS, Ticks
+from .state import Border, Labels, Legend, Page, State, TITLE_SLOTS, Ticks
 
 
 @dataclass
@@ -81,6 +81,8 @@ class ErrorBars:
     dy: list[float] | None = None
     color: str = "black"
     width: float = 1.0
+    #: Cap length in points; 0 is a bare bar (SET BAR SIZE).
+    cap: float = 0.0
     kind: str = field(default="errorbars", init=False)
 
     def points(self) -> tuple[list[float], list[float]]:
@@ -102,6 +104,7 @@ class ErrorBars:
             "dy": list(self.dy) if self.dy else None,
             "color": self.color,
             "width": self.width,
+            "cap": self.cap,
         }
 
 
@@ -200,8 +203,14 @@ class Arrow:
 
 @dataclass
 class Text:
-    """Text at a point, in data coordinates unless *frame* coordinates are asked
-    for (0-1 across the frame), which is how a legend line gets placed."""
+    """Text at a point, in one of three coordinate systems.
+
+    ``data`` (the default) is the reading you almost always want: the text
+    belongs to a feature of the plot and should follow it when the limits
+    change.  ``frame`` is 0-1 across the frame, for text that belongs to a
+    corner.  ``page`` is inches from the bottom left of the paper, which is
+    what the original meant by a bare pair of numbers.
+    """
 
     x: float
     y: float
@@ -210,11 +219,17 @@ class Text:
     angle: float = 0.0
     color: str = "black"
     align: str = "left"
-    frame_coords: bool = False
+    #: "data" | "frame" | "page"
+    coords: str = "data"
     kind: str = field(default="text", init=False)
 
+    @property
+    def frame_coords(self) -> bool:
+        return self.coords == "frame"
+
     def points(self) -> tuple[list[float], list[float]]:
-        if self.frame_coords:
+        """Only data coordinates can influence the automatic limits."""
+        if self.coords != "data":
             return [], []
         return [self.x], [self.y]
 
@@ -228,7 +243,7 @@ class Text:
             "angle": self.angle,
             "color": self.color,
             "align": self.align,
-            "frame_coords": self.frame_coords,
+            "coords": self.coords,
         }
 
 
@@ -249,6 +264,7 @@ class Frame:
     font_size: float | None = None
     ticks: Ticks = field(default_factory=Ticks)
     labels: Labels = field(default_factory=Labels)
+    border: Border = field(default_factory=Border)
     legend: Legend = field(default_factory=Legend)
     #: Where this frame goes on the page.  ``zone`` and ``window`` are what the
     #: user asked for; ``rect`` is what :func:`layout` worked out, in fractions
@@ -258,13 +274,16 @@ class Frame:
     window: tuple[float, float, float, float] | None = None
     page_break: bool = False
     rect: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
+    #: Set by ``PLOT AXIS``: draw this frame even though nothing was plotted in
+    #: it.  A bare scale laid over a panel is a frame with no data in it.
+    axis_only: bool = False
 
     def add(self, item: Item) -> None:
         self.items.append(item)
 
     @property
     def empty(self) -> bool:
-        return not self.items and not self.titles
+        return not self.items and not self.titles and not self.axis_only
 
     def apply_state(self, state: State) -> None:
         """Copy the final graphics state onto the frame.
@@ -281,6 +300,7 @@ class Frame:
         self.font_size = state.style.font_size
         self.ticks = state.ticks.copy()
         self.labels = state.labels.copy()
+        self.border = state.border.copy()
         self.legend = state.legend.copy()
         self.page = state.page.copy()
         self.zone = state.zone
@@ -305,6 +325,27 @@ class Frame:
         ylim = self.ylim or (_pad(bounds[2], bounds[3], self.ylog) if bounds else (0.0, 1.0))
         return xlim, ylim
 
+    def stray_text(self) -> int:
+        """How many placed strings in data coordinates fall outside the frame.
+
+        Almost always a misread old file: the original measured a bare pair of
+        numbers in inches on the paper, tdx reads them as data, and a block of
+        fit results meant for the margin ends up nowhere.  Only checked against
+        limits the user set, since automatic limits are computed *from* the
+        text and so can never exclude it.
+        """
+        if self.xlim is None and self.ylim is None:
+            return 0
+        stray = 0
+        for item in self.items:
+            if not isinstance(item, Text) or item.coords != "data":
+                continue
+            if self.xlim and not (self.xlim[0] <= item.x <= self.xlim[1]):
+                stray += 1
+            elif self.ylim and not (self.ylim[0] <= item.y <= self.ylim[1]):
+                stray += 1
+        return stray
+
     def to_dict(self) -> dict:
         xlim, ylim = self.resolved_limits()
         return {
@@ -319,11 +360,13 @@ class Frame:
             "font_size": self.font_size,
             "ticks": self.ticks.to_dict(),
             "labels": self.labels.to_dict(),
+            "border": self.border.to_dict(),
             "legend": self.legend.to_dict(),
             "page": self.page.to_dict(),
             "zone": list(self.zone) if self.zone else None,
             "window": list(self.window) if self.window else None,
             "rect": [round(v, 6) for v in self.rect],
+            "axis_only": self.axis_only,
             "items": [item.to_dict() for item in self.items],
         }
 

@@ -25,7 +25,70 @@ the ranking of what to implement comes from running them.
   qualifiers, symbol codes and data that never arrived — and it follows
   includes. This is what the roadmap is now made of.
 - A line starting with `(` is a comment, as in the original, where a block was
-  disabled by putting one in front of every line.
+  disabled by putting one in front of every line. A line ending in `\`
+  continues on the next one.
+
+Spellings old files use, each one a row in that report:
+
+- **Colours as qualifiers**: `JOIN RED`, `PLOT GREEN`, `HISTOGRAM CYAN`,
+  `TITLE ... RED` draw this one thing in that colour without disturbing the
+  `SET COLOR` the rest of the figure uses. Only the plotter's pen colours are
+  accepted here, so an unknown qualifier is still an error rather than
+  silently becoming a colour; `SET COLOR` still takes any colour name.
+- **Line patterns**: `DOT` means dots (it sat exactly between `DOTS` and
+  `DOTDASH` for the prefix matcher), and `JOIN 1` / `SET PATTERN 2` take the
+  plotter's pattern numbers.
+- `SET SYMBOL 9P SIZE=1` — the second legacy marker set, and `SIZE` on the
+  same line. A size of zero draws no symbol, which is how a file plots a fit
+  without its points.
+- `SET AXIS ALL OFF`, `SET AXIS BOTTOM ON` draw or hide the frame's own four
+  lines, separately from the ticks — a stacked pair of panels usually wants
+  the ticks on the shared edge but only one line down it. `PERMANENT` works as
+  it does for `SET TICKS`.
+- `PLOT AXIS` draws a frame with nothing in it, which is how a second scale is
+  laid over a panel.
+- `SET BAR SIZE <n>` puts caps of that size on the error bars; the default
+  stays a bare bar.
+- `SET WINDOW X 1 TO 5` on its own line, one axis at a time. A window that
+  reaches past the page now grows the page instead of cropping the figure:
+  old files were written for the plotter's ten-inch paper.
+- `FIT POLY ORDER=1 CURVE NONLINEAR LIMITED FROM 0 TO 5E5`: `ORDER=` is the
+  degree, the method words are accepted (tdx has one method per model), and
+  `CURVE` hands the fitted curve to the next verb instead of drawing it — so
+  the original's `FIT ... CURVE` / `JOIN` pair works, and the line takes
+  `JOIN`'s colour and pattern. The columns declared by `SET ORDER` survive it,
+  because the file usually re-reads its data straight afterwards.
+- `SET SCALE Z LOG` and `SET CHARACTER` are noted and ignored; a bare number
+  after `SET FONT DUPLEX` was the plotter's stroke count, not a size, and is
+  ignored rather than guessed at.
+- A `SIZE` below 5 is read as a multiple of the base text size rather than as
+  points. The original measured text in character heights, so its files are
+  full of `SIZE=1.5`, and nobody has ever wanted 1.5-point type.
+`CASE` lines, corrected against real files rather than against the transcribed
+table — the corpus is the better authority, and all three of these were wrong:
+
+- The sub/superscript controls were the wrong way round. `0` opens a
+  **superscript** and `1` closes it; `2` opens a subscript and `3` closes it.
+  Every shift in the corpus reads correctly only this way — `031He` is ³He,
+  `d021S` is d²σ, `01161Sn` is ¹¹⁶Sn.
+- The shifts **nest**: `T2031He3` is T with ³He as its subscript, the kinetic
+  energy of ³He. A character now records which shifts it sits inside rather
+  than one flag, and a missing closing control ends one level instead of
+  running to the end of the title.
+- Case `C` selects the shift controls (as `X` does) and case `H` upper-case
+  Greek (as `F` does) — that is what files use them for, whatever the table
+  called them. `Ω` in `dEdW` and `μ` in `[Mb/sr]` come out right now.
+
+`examples/legacy_case.top` uses the corrected shift codes; the figure it makes
+is unchanged.
+
+- **One deliberate difference.** `TITLE <x> <y> '<text>'` places the text in
+  *data* coordinates; the original measured a bare pair of numbers in inches
+  on the paper. Data coordinates are what you want when typing, and a label
+  that does not follow its peak when the limits change is a nuisance. `DATA`,
+  `FRAME` (0–1 across the frame) and `PAGE` (inches) all say it explicitly,
+  and when placed text falls outside limits you set, tdx says so and suggests
+  `PAGE` rather than losing it silently.
 - **Fixed**: in a lenient run, an error raised below the command handler (a
   malformed data row, a fit that would not converge) carried no line number,
   so the run could not tell which line to skip and gave up on the whole file.

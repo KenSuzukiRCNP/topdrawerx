@@ -6,6 +6,7 @@
     FIT EXPONENTIAL                a decay
     FIT GAUSSIAN FROM 1.8 TO 2.1   fit only that range, and draw only there
     FIT LINE NODRAW                report the numbers, draw nothing
+    FIT POLY ORDER=1 CURVE         hand the curve to the next verb: then JOIN
     SPLINE                         a smooth curve *through* every point
 
 Both behave like any other drawing verb: they take what is in the buffer, add a
@@ -35,6 +36,12 @@ from ..registry import COMMANDS
 from ..session import Context
 
 DEFAULT_POINTS = 200
+
+#: Words that described *how* the original fitted -- which minimiser it used,
+#: whether the parameters were bounded.  tdx has one method per model, so these
+#: name a choice it does not have to make; accepting them silently is better
+#: than refusing a line over it.
+LEGACY_METHODS = ("NONLINEAR", "LINEAR", "LIMITED", "UNLIMITED", "CHISQUARED", "WEIGHTED")
 
 
 def _draw(ctx: Context, function, lo: float, hi: float, points: int) -> None:
@@ -75,6 +82,7 @@ def cmd_fit(ctx: Context, args: list[Token]) -> None:
     lo = hi = None
     points = DEFAULT_POINTS
     draw = True
+    hand = False
     expect: str | None = None
 
     for tok in args:
@@ -100,8 +108,18 @@ def cmd_fit(ctx: Context, args: list[Token]) -> None:
             expect = "degree" if word == "POLY" else None
         elif word in ("FROM", "TO", "POINTS"):
             expect = word.lower()
+        elif word == "ORDER":
+            expect = "degree"
         elif word in ("NODRAW", "NOPLOT"):
             draw = False
+        elif word == "CURVE":
+            # The original's idiom: FIT ... CURVE puts the fitted curve where
+            # the data was, and the next verb draws it -- usually JOIN, so that
+            # the line gets the current colour and pattern rather than the
+            # fit's own.  It draws nothing itself.
+            hand = True
+        elif word in LEGACY_METHODS:
+            continue
         else:
             raise ArgumentError(
                 f"FIT: don't understand {tok.text!r}; models are "
@@ -128,6 +146,14 @@ def cmd_fit(ctx: Context, args: list[Token]) -> None:
     if result.note:
         ctx.warn(result.note)
 
+    if hand:
+        cx, cy = fitting.curve_points(result.function, min(xs), max(xs), points)
+        # Seal first: FIT has consumed the dataset like any other verb, so a
+        # data line after it starts a new one.  The curve then sits on top,
+        # waiting for the verb that will draw it.
+        ctx.buffer.seal()
+        ctx.buffer.hand(cx, cy)
+        return
     if draw:
         _draw(ctx, result.function, min(xs), max(xs), points)
     ctx.buffer.seal()

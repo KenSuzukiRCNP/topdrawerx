@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from .data import DataBuffer
 from .display import Frame, layout
 from .errors import TdxError
-from .lexer import LineKind, classify, scan_line
+from .lexer import LineKind, classify, join_continuations, scan_line
 from .registry import COMMANDS
 from .state import State
 
@@ -89,6 +89,17 @@ class Context:
             state.palette_index += 1
         return color_at(state.palette, max(state.palette_index, 0)) or state.style.color
 
+    def close_frame(self) -> None:
+        """Finish the current frame and check it over."""
+        self.frame.apply_state(self.state)
+        stray = self.frame.stray_text()
+        if stray:
+            self.warn(
+                f"{stray} placed title(s) fall outside the frame; an old file "
+                "measured those numbers in inches on the paper -- add PAGE to "
+                "the TITLE line if that is what they meant"
+            )
+
     def new_frame(self, keep: bool = False) -> None:
         """Close the current frame and start the next one.
 
@@ -96,7 +107,7 @@ class Context:
         — which is what ``CLEAR`` means; otherwise the per-frame settings go
         back to their defaults, which is what ``NEW FRAME`` means.
         """
-        self.frame.apply_state(self.state)
+        self.close_frame()
         self.state = self.state.copy() if keep else self.state.next_frame()
         self.buffer.clear()
         self.last_title = None
@@ -176,7 +187,7 @@ class Session:
         messages: list[str] = []
         batch: list[tuple[int, str]] = []
 
-        for lineno, raw in enumerate(script.splitlines(), start=1):
+        for lineno, raw in join_continuations(script):
             meta = self._meta_command(raw)
             if meta is None:
                 batch.append((lineno, raw.rstrip("\n")))
@@ -330,7 +341,7 @@ def replay(lines: list[str], session: "Session | None" = None) -> Replay:
             if exc.lineno is None:
                 exc.lineno = lineno
             raise
-    ctx.frame.apply_state(ctx.state)
+    ctx.close_frame()
     # Placement is the last step: it needs every frame's final zone/window, and
     # doing it here means a frame always knows where it sits on the page.
     layout(ctx.frames)

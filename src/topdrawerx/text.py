@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from .charsets import CASE_SETS, SHIFTS, UNIMPLEMENTED_CASES
+from .charsets import CASE_SETS, SHIFTS, SHIFT_CASES, UNIMPLEMENTED_CASES
 
 #: Characters mathtext treats as markup and must be escaped in a literal run.
 _TEX_SPECIAL = "\\#$%&_^{}~"
@@ -41,7 +41,11 @@ class Piece:
 
     display: str
     tex: str
-    shift: int = 0  # 0 baseline, -1 subscript, +1 superscript
+    #: The shifts this character sits inside, outermost first -- ``()`` on the
+    #: baseline, ``("sup",)`` in a superscript, ``("sub", "sup")`` in a
+    #: superscript inside a subscript.  A tuple rather than a flag because the
+    #: shifts nest: T2031He3 is the kinetic energy of ³He.
+    shift: tuple[str, ...] = ()
 
 
 def _tex_escape(text: str) -> str:
@@ -67,7 +71,7 @@ def apply_case(title: str, case: str, warn: Callable[[str], None] | None = None)
     say = warn or (lambda message: None)
     padded = case.ljust(len(title))
     pieces: list[Piece] = []
-    shift = 0
+    shift: tuple[str, ...] = ()
     complained: set[str] = set()
 
     for ch, code in zip(title, padded):
@@ -78,16 +82,21 @@ def apply_case(title: str, case: str, warn: Callable[[str], None] | None = None)
         if upper == "L":
             pieces.append(Piece(ch.lower(), ch.lower(), shift))
             continue
-        if upper == "X":
+        if upper in SHIFT_CASES:
             if ch not in SHIFTS:
-                say(f"CASE X: {ch!r} is not a shift control (0-3), ignored")
+                say(f"CASE {upper}: {ch!r} is not a shift control (0-3), ignored")
                 continue
             if ch == "0":
-                shift = -1
+                shift = (*shift, "sup")
             elif ch == "2":
-                shift = 1
+                shift = (*shift, "sub")
             else:
-                shift = 0
+                # A closing control ends its own kind of shift, and anything
+                # opened inside it: a file that forgets a control should lose
+                # one level, not the rest of the title.
+                kind = "sup" if ch == "1" else "sub"
+                if kind in shift:
+                    shift = shift[: shift.index(kind)]
             continue
         table = CASE_SETS.get(upper)
         if table is not None:
@@ -114,16 +123,42 @@ def _assemble(pieces: list[Piece]) -> str:
     out: list[str] = []
     i = 0
     while i < len(pieces):
-        shift = pieces[i].shift
+        shifted = bool(pieces[i].shift)
         run = []
-        while i < len(pieces) and pieces[i].shift == shift:
+        while i < len(pieces) and bool(pieces[i].shift) == shifted:
             run.append(pieces[i])
             i += 1
-        if shift == 0:
+        if not shifted:
             out.append("".join(p.display for p in run))
+        else:
+            out.append("$" + _nest(run, 0) + "$")
+    return "".join(out)
+
+
+def _level(piece: Piece, depth: int) -> str | None:
+    """The shift *piece* is in at *depth*, or None if it is not that deep."""
+    return piece.shift[depth] if len(piece.shift) > depth else None
+
+
+def _nest(pieces: list[Piece], depth: int) -> str:
+    """TeX for a stretch of shifted characters, one nesting level at a time."""
+    out: list[str] = []
+    i = 0
+    while i < len(pieces):
+        kind = _level(pieces[i], depth)
+        run = []
+        while i < len(pieces) and _level(pieces[i], depth) == kind:
+            run.append(pieces[i])
+            i += 1
+        if kind is None:
+            out.append(
+                "".join(p.tex if p.tex != p.display else _tex_escape(p.display) for p in run)
+            )
             continue
-        body = "".join(p.tex if p.tex != p.display else _tex_escape(p.display) for p in run)
-        out.append(("$_{%s}$" if shift < 0 else "$^{%s}$") % body)
+        # mathtext will not take a script that follows nothing, so give it an
+        # empty group to hang on: {}^{3} rather than ^{3}.
+        lead = "{}" if not out and depth else ""
+        out.append(lead + ("^{%s}" if kind == "sup" else "_{%s}") % _nest(run, depth + 1))
     return "".join(out)
 
 

@@ -3,10 +3,20 @@
     {
       "auto_xlim": false,
       "auto_ylim": false,
+      "axis_only": false,
+      "border": {
+        "on": {
+          "BOTTOM": true,
+          "LEFT": true,
+          "RIGHT": true,
+          "TOP": true
+        }
+      },
       "font": "serif",
       "font_size": null,
       "items": [
         {
+          "cap": 0.0,
           "color": "black",
           "dx": null,
           "dy": [
@@ -159,6 +169,15 @@
     {
       "auto_xlim": true,
       "auto_ylim": false,
+      "axis_only": false,
+      "border": {
+        "on": {
+          "BOTTOM": true,
+          "LEFT": true,
+          "RIGHT": true,
+          "TOP": true
+        }
+      },
       "font": "serif",
       "font_size": null,
       "items": [
@@ -206,6 +225,7 @@
           ]
         },
         {
+          "cap": 0.0,
           "color": "black",
           "dx": null,
           "dy": [

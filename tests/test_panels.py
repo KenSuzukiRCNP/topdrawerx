@@ -92,15 +92,37 @@ def test_window_off_returns_to_the_zone():
     assert session.frames[1].zone == (2, 1)
 
 
-def test_window_off_the_page_warns_but_still_draws():
+def test_a_window_past_the_page_grows_the_page():
+    """Old files were written for the plotter's ten-inch paper."""
     session = run("SET WINDOW X 1 TO 20 Y 1 TO 4\n" + DATA + "PLOT\n")
-    assert any("page" in w for w in session.warnings)
-    assert session.frame.rect[2] > 1.0
+    assert any("grew it" in w for w in session.warnings)
+    assert session.state.page.width > 20.0  # plus room for the labels
+    assert session.frame.rect[2] < 1.0  # and the frame is inside the paper
 
 
-def test_window_needs_both_axes():
+def test_a_window_inside_the_page_leaves_it_alone():
+    session = run("SET PAGE 10 8\nSET WINDOW X 1 TO 5 Y 1 TO 4\n" + DATA + "PLOT\n")
+    assert session.state.page.width == pytest.approx(10.0)
+    assert not any("grew it" in w for w in session.warnings)
+
+
+def test_one_axis_at_a_time_leaves_the_other_alone():
+    """Old files write the two halves on separate lines."""
+    session = run("SET PAGE 10 8\nSET WINDOW X 1 TO 5\nSET WINDOW Y 2 TO 6\n" + DATA + "PLOT\n")
+    assert session.state.window == (1.0, 2.0, 5.0, 6.0)
+
+
+def test_the_unnamed_axis_keeps_room_for_the_labels():
+    """SET WINDOW X alone must not push the frame to the edge of the paper."""
+    session = run("SET PAGE 10 8\nSET WINDOW X 1 TO 5\n" + DATA + "PLOT\n")
+    x0, y0, x1, y1 = session.state.window
+    assert (x0, x1) == pytest.approx((1.0, 5.0))
+    assert 0.0 < y0 < y1 < 8.0
+
+
+def test_an_axis_still_needs_two_numbers():
     with pytest.raises(ArgumentError):
-        Session().execute("SET WINDOW X 1 TO 5")
+        Session().execute("SET WINDOW X 1")
 
 
 # -- pages --------------------------------------------------------------

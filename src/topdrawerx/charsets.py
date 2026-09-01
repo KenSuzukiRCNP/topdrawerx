@@ -15,15 +15,20 @@ case       set                  tdx
 blank      Roman                the character as typed
 ``L``      Roman lower case     lower-cased
 ``G``      Greek                lower-case Greek (σ, π, ...)
-``F``      Greek                upper-case Greek (Σ, Π, ...)
+``F``/``H`` Greek               upper-case Greek (Σ, Π, ...)
 ``M``      Math symbols         ±, ∞, ∫, ...
 ``W``      Arrows               ←, →, ↑, ↓, ↔
 ``K``      Physics symbols      ħ, λ̄
-``X``      Sub/superscript      the shift controls, §12.14
+``X``/``C`` Sub/superscript     the shift controls, §12.14
 ``O``      Markers              (used by SET SYMBOL, not inside titles)
 =========  ===================  ==========================================
 
-The rest — Cyrillic (``B``/``C``), punctuation (``P``), typographic (``S``),
+``C`` and ``H`` are here because real files use them, and unambiguously: a
+``C`` sits over a shift digit and an ``H`` over a letter that has to come out
+as capital Greek.  Whatever the manual's table says they were called, that is
+what they do, and files beat tables.
+
+The rest — Cyrillic (``B``), punctuation (``P``), typographic (``S``),
 theoretic (``T``), astronomical (``A``), drawing (``D``), movement (``U``/
 ``V``), size (``Y``) and position (``Z``) — are recognised, warned about and
 passed through unchanged. They are rare, and inventing them would be worse
@@ -144,23 +149,32 @@ PHYSICS: dict[str, tuple[str, str]] = {
 CASE_SETS: dict[str, dict[str, tuple[str, str]]] = {
     "G": GREEK_LOWER,
     "F": GREEK_UPPER,
+    "H": GREEK_UPPER,
     "M": MATH,
     "W": ARROWS,
     "K": PHYSICS,
 }
 
-#: §12.14 sub/superscript control, selected by case ``X``
+#: Case letters that mark a sub/superscript shift control rather than a
+#: character.  Old files write ``C``; the transcribed table says ``X``.
+SHIFT_CASES = ("X", "C")
+
+#: §12.14 sub/superscript control, selected by a case letter in SHIFT_CASES
+#: 0 opens a superscript and 1 closes it; 2 opens a subscript and 3 closes it,
+#: and the two nest -- T2031He3 is the kinetic energy of ${}^{3}$He, written
+#: T{sub}{sup}3{/sup}He{/sub}.  The direction is taken from real files rather
+#: than from the transcribed table, which had it the other way round: every
+#: shift in the corpus this was tested against reads correctly only this way.
 SHIFTS = {
-    "0": "enter subscript",
-    "1": "leave subscript",
-    "2": "enter superscript",
-    "3": "leave superscript",
+    "0": "enter superscript",
+    "1": "leave superscript",
+    "2": "enter subscript",
+    "3": "leave subscript",
 }
 
 #: Case letters we recognise but do not implement (see the module docstring).
 UNIMPLEMENTED_CASES = {
     "B": "Cyrillic",
-    "C": "Cyrillic",
     "P": "punctuation",
     "S": "typographic symbols",
     "T": "theoretic symbols",
@@ -189,6 +203,12 @@ MARKER_CODES: dict[str, str] = {
     "8": "star",  # star burst
     "9": "octagon",
 }
+
+#: The case letters that select a marker set.  Old files use both ``5O`` and
+#: ``9P``; the two sets differed in how the plotter inked the shape, which a
+#: renderer with real fonts cannot reproduce and need not, so tdx reads the
+#: digit for the shape and lets the letter say only "this is a marker code".
+MARKER_CASES = "OP"
 
 #: Symbol names tdx understands, legacy shapes included.
 SYMBOL_NAMES = (
@@ -219,7 +239,7 @@ def resolve_symbol(word: str) -> str | None:
     so that ``SET SYMBOL 5O`` from a 1980s file still means a fancy square.
     """
     key = word.upper()
-    if key.endswith("O") and key[:-1].isdigit() and len(key) == 2:
+    if len(key) == 2 and key[0].isdigit() and key[1] in MARKER_CASES:
         return MARKER_CODES.get(key[0])
     if key.isdigit() and len(key) == 1:
         return MARKER_CODES.get(key)

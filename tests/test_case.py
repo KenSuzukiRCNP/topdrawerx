@@ -30,19 +30,33 @@ def test_lower_case_shift():
 
 
 def test_subscript_and_superscript():
-    # P, enter subscript, T, leave subscript
-    assert apply_case("P0T1", " X X") == "P$_{T}$"
-    assert apply_case("X2n3", " X X") == "X$^{n}$"
+    # 0 opens a superscript, 1 closes it; 2 and 3 are the subscript pair.
+    assert apply_case("P0T1", " X X") == "P$^{T}$"
+    assert apply_case("X2n3", " X X") == "X$_{n}$"
+
+
+def test_the_case_letter_old_files_actually_use():
+    """C, not X, is what every file in the corpus writes over a shift digit."""
+    assert apply_case("P0T1", " C C") == "P$^{T}$"
+
+
+def test_the_shifts_nest():
+    """T2031He3 -- the kinetic energy of 3He, superscript inside subscript."""
+    assert apply_case("T2031He3", " CC C  C") == "T$_{{}^{3}He}$"
+
+
+def test_upper_case_greek_under_h():
+    assert apply_case("W", "H") == "Ω"
 
 
 def test_shift_runs_to_the_end_without_a_closing_control():
-    assert apply_case("P0T", " X") == "P$_{T}$"
+    assert apply_case("P0T", " X") == "P$^{T}$"
 
 
-def test_greek_inside_a_subscript_uses_tex():
-    # 'S' in Greek inside a subscript must not be a bare Unicode σ, which
+def test_greek_inside_a_shift_uses_tex():
+    # 'S' in Greek inside a superscript must not be a bare Unicode σ, which
     # mathtext would have to render itself.
-    assert apply_case("A0S1", " XGX") == "A$_{\\sigma}$"
+    assert apply_case("A0S1", " XGX") == "A$^{\\sigma}$"
 
 
 def test_maths_and_arrows():

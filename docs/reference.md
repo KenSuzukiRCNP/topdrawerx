@@ -22,15 +22,15 @@ comment, and `!` or `;` also start one part-way along a line.
 | **FIT**<br>`FIT LINE\|POLY <n>\|GAUSSIAN\|EXPONENTIAL [FROM <x> TO <x>] [POINTS <n>] [NODRAW]` | Fit a curve to the data, draw it, and report the parameters. |
 | **FLU**SH<br>`FLUSH` | Throw away the data accumulated so far without drawing it. |
 | **HEL**P<br>`HELP [<command>]` | List the commands, or explain one of them. |
-| **HIST**OGRAM<br>`HISTOGRAM [FILL]` | Draw the data as a step histogram; X values are bin centres. |
+| **HIST**OGRAM<br>`HISTOGRAM [FILL] [<colour>]` | Draw the data as a step histogram; X values are bin centres. |
 | **HISTOR**Y<br>`HISTORY` | Show the commands that built the current picture. |
 | **INC**LUDE<br>`INCLUDE '<file>'` | Run another file's lines here (same as SET FILE INPUT). |
-| **JOI**N<br>`JOIN [SOLID\|DASHES\|DOTS\|DOTDASH]` | Connect the data points with a line. |
+| **JOI**N<br>`JOIN [SOLID\|DASHES\|DOTS\|DOTDASH\|<n>] [<colour>]` | Connect the data points with a line. |
 | **LEG**END<br>`LEGEND '<text>' \| LEGEND [TOP\|BOTTOM] [LEFT\|RIGHT] \| LEGEND AT <x> <y> \| LEGEND OFF \| LEGEND BOX` | Name the thing just drawn, or place the key. |
 | **LIS**T<br>`LIST [<n>]` | List the data points currently in the buffer (as in the original). |
 | **MOR**E<br>`MORE '<text>'` | Add more text to the title just given. |
 | **NEW**<br>`NEW FRAME \| NEW PAGE` | Start a new frame, or a new page. |
-| **PL**OT<br>`PLOT [<symbol>]` | Draw the data as symbols, with error bars if DX/DY were given. |
+| **PL**OT<br>`PLOT [<symbol>] [<colour>] \| PLOT AXIS` | Draw the data as symbols, with error bars if DX/DY were given. |
 | **QUI**T<br>`QUIT` | Leave the program. |
 | **REA**D<br>`READ '<file>' [X Y DY ...]` | Fill the data buffer from a text or CSV file. |
 | **SAV**E<br>`SAVE '<file.pdf\|.png\|.svg\|.tdx>' \| SAVE STYLE '<name>'` | Write the figure, the session as a runnable script, or the current style. |
@@ -38,7 +38,7 @@ comment, and `!` or `;` also start one part-way along a line.
 | **SHO**W<br>`SHOW` | Show the current settings. |
 | **SPL**INE<br>`SPLINE [POINTS <n>]` | Draw a smooth curve through the data points. |
 | **STO**P<br>`STOP` | Leave the program (the original's word for it). |
-| **TIT**LE<br>`TITLE [TOP\|BOTTOM\|LEFT\|RIGHT] '<text>' \| TITLE [FRAME] <x> <y> '<text>' [ANGLE n] [SIZE n] [CENTER]` | Label a side of the frame, or put text at a point on it. |
+| **TIT**LE<br>`TITLE [TOP\|BOTTOM\|LEFT\|RIGHT] '<text>' \| TITLE <x> <y> [DATA\|FRAME\|PAGE] '<text>' [ANGLE n] [SIZE n] [CENTER] [<colour>]` | Label a side of the frame, or put text at a point on it. |
 | **UND**O<br>`UNDO` | Remove the last command. |
 | **ZON**E<br>`ZONE <columns> <rows> \| ZONE OFF` | Divide the page into equal cells, one frame per cell. |
 
@@ -46,6 +46,9 @@ comment, and `!` or `;` also start one part-way along a line.
 
 | command | what it does |
 | --- | --- |
+| SET **AXI**S<br>`SET AXIS [ALL\|X\|Y\|TOP\|BOTTOM\|LEFT\|RIGHT] [ON\|OFF] [PERMANENT]` | Draw or hide the frame's own lines, side by side. |
+| SET **BAR**<br>`SET BAR SIZE <points>` | Put caps of the given size on the error bars; zero is a bare bar. |
+| SET **CHA**RACTER<br>`SET CHARACTER ...` | Accepted for compatibility; '!' and '#' start a comment, and are not configurable. |
 | SET **COL**OR<br>`SET COLOR <name>` | Set the drawing colour (any CSS/matplotlib colour name or #rrggbb). |
 | SET **DEV**ICE<br>`SET DEVICE ...` | Accepted for compatibility; the output format comes from the file name. |
 | SET **FIL**E<br>`SET FILE INPUT <file>` | Read another file here — data, commands, or both. |
@@ -62,7 +65,7 @@ comment, and `!` or `;` also start one part-way along a line.
 | SET **SC**ALE<br>`SET SCALE [X\|Y] LOG\|LINEAR` | Switch an axis between linear and logarithmic. |
 | SET **SIZ**E<br>`SET SIZE <points>` | Set the symbol size in points. |
 | SET **STY**LE<br>`SET STYLE <name>` | Load a style — a saved set of SET commands.  SET STYLE with no name lists them. |
-| SET **SYM**BOL<br>`SET SYMBOL <name>\|<legacy code, e.g. 5O>` | Choose the plotting symbol, by name or by legacy marker code. |
+| SET **SYM**BOL<br>`SET SYMBOL <name>\|<legacy code, e.g. 5O> [SIZE <points>]` | Choose the plotting symbol, by name or by legacy marker code. |
 | SET **TIC**KS<br>`SET TICKS [SIZE <inches>] [LONG <ratio>] [IN\|OUT] [ALL\|X\|Y\|TOP\|...] [ON\|OFF] [PERMANENT]` | Size, direction and per-side switching of the tick marks. |
 | SET **WID**TH<br>`SET WIDTH <points>` | Set the line width in points. |
 | SET **WIN**DOW<br>`SET WINDOW X <x0> TO <x1> Y <y0> TO <y1>   (inches) \| SET WINDOW OFF` | Place this frame exactly, in inches on the page. |

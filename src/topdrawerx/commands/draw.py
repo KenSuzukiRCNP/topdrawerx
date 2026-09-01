@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from ..display import ErrorBars, Markers, Polygon, Polyline
 from ..lexer import Token
+from ..palettes import pen_color
 from ..registry import COMMANDS
 from ..session import Context
-from ._util import choice
-from .setcmd import DASH_NAMES, symbol_from
+from .setcmd import _dash_number, pattern_from, symbol_from
 
 
 def _errorbars(ctx: Context, data, color: str) -> None:
@@ -28,19 +28,31 @@ def _errorbars(ctx: Context, data, color: str) -> None:
             dy=dy,
             color=color,
             width=max(style.width * 0.8, 0.6),
+            cap=style.bar,
         )
     )
 
 
-@COMMANDS.define("PLOT", min_abbrev=2, usage="PLOT [<symbol>]")
+@COMMANDS.define("PLOT", min_abbrev=2, usage="PLOT [<symbol>] [<colour>] | PLOT AXIS")
 def cmd_plot(ctx: Context, args: list[Token]) -> None:
-    """Draw the data as symbols, with error bars if DX/DY were given."""
+    """Draw the data as symbols, with error bars if DX/DY were given.
+
+    ``PLOT AXIS`` draws the frame and nothing in it, which is how a second
+    scale is laid over a panel: give it its own window, limits and ticks, and
+    plot no data.
+    """
+    if any(tok.is_word and tok.upper in ("AXIS", "AXES") for tok in args):
+        ctx.frame.axis_only = True
+        return
     data = ctx.buffer.snapshot()
     style = ctx.state.style
     color = ctx.pen()
     symbol = style.symbol
     for tok in args:
-        if tok.is_word or tok.is_number:
+        named = pen_color(tok.text) if tok.is_word else None
+        if named:
+            color = named
+        elif tok.is_word or tok.is_number:
             symbol = symbol_from(tok.text)
     _errorbars(ctx, data, color)
     ctx.frame.add(
@@ -56,7 +68,9 @@ def cmd_plot(ctx: Context, args: list[Token]) -> None:
     ctx.buffer.seal()
 
 
-@COMMANDS.define("JOIN", min_abbrev=3, usage="JOIN [SOLID|DASHES|DOTS|DOTDASH]")
+@COMMANDS.define(
+    "JOIN", min_abbrev=3, usage="JOIN [SOLID|DASHES|DOTS|DOTDASH|<n>] [<colour>]"
+)
 def cmd_join(ctx: Context, args: list[Token]) -> None:
     """Connect the data points with a line."""
     data = ctx.buffer.snapshot()
@@ -64,8 +78,16 @@ def cmd_join(ctx: Context, args: list[Token]) -> None:
     color = ctx.pen()
     dash = style.dash
     for tok in args:
-        if tok.is_word:
-            dash = choice(tok.text, DASH_NAMES, "pattern")
+        if tok.is_number:
+            dash = _dash_number(ctx, tok.value)
+        elif tok.is_word:
+            # JOIN RED is how an old file draws one line in another colour
+            # without disturbing the setting the rest of the figure uses.
+            named = pen_color(tok.text)
+            if named:
+                color = named
+            else:
+                dash = pattern_from(tok.text)
     ctx.frame.add(
         Polyline(x=data.x, y=data.y, color=color, width=style.width, dash=dash)
     )
@@ -82,7 +104,7 @@ def _bin_edges(centres: list[float]) -> list[float]:
     return [first, *mids, last]
 
 
-@COMMANDS.define("HISTOGRAM", min_abbrev=4, usage="HISTOGRAM [FILL]")
+@COMMANDS.define("HISTOGRAM", min_abbrev=4, usage="HISTOGRAM [FILL] [<colour>]")
 def cmd_histogram(ctx: Context, args: list[Token]) -> None:
     """Draw the data as a step histogram; X values are bin centres."""
     data = ctx.buffer.snapshot()
@@ -91,7 +113,10 @@ def cmd_histogram(ctx: Context, args: list[Token]) -> None:
     filled = style.fill
     for tok in args:
         if tok.is_word:
-            if tok.upper == "FILL":
+            named = pen_color(tok.text)
+            if named:
+                color = named
+            elif tok.upper == "FILL":
                 filled = True
             elif tok.upper in ("OPEN", "NOFILL"):
                 filled = False

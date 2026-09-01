@@ -24,6 +24,21 @@ def one_word(args: list[Token], what: str) -> str:
     return words[0].text
 
 
+#: Text sizes below this are read as multiples of the base size rather than as
+#: points.  The original measured text in character heights, so its files are
+#: full of ``SIZE=1.5``; nobody has ever wanted 1.5-point text, so there is no
+#: real ambiguity to resolve -- only a number to interpret the sensible way.
+MULTIPLE_BELOW = 5.0
+DEFAULT_POINTS = 12.0
+
+
+def text_size(value: float, base: float | None = None) -> float:
+    """A ``SIZE`` qualifier in points, whichever way it was meant."""
+    if value >= MULTIPLE_BELOW:
+        return value
+    return value * (base or DEFAULT_POINTS)
+
+
 def choice(value: str, options: dict | tuple | list, what: str) -> str:
     """Resolve *value* against *options* by unique prefix, case-insensitively."""
     key = value.upper()

@@ -39,6 +39,37 @@ PALETTES: dict[str, tuple[str, ...]] = {
 
 PALETTE_NAMES = tuple(name.upper() for name in PALETTES)
 
+#: The pen colours a plotter had, and the only colour words a legacy file can
+#: contain.  A verb that takes qualifiers (``JOIN RED``, ``TITLE ... RED``)
+#: checks against this list rather than against every CSS colour name, so an
+#: unknown qualifier is still reported as unknown instead of silently becoming
+#: a colour.  ``SET COLOR`` is the unrestricted spelling.
+PEN_COLORS = (
+    "BLACK",
+    "RED",
+    "GREEN",
+    "BLUE",
+    "YELLOW",
+    "MAGENTA",
+    "CYAN",
+    "WHITE",
+    "ORANGE",
+    "PURPLE",
+    "BROWN",
+    "GRAY",
+    "GREY",
+)
+
+
+def pen_color(word: str) -> str | None:
+    """The colour *word* names, or ``None`` if it names no colour.
+
+    Exact matches only: prefix abbreviation would make ``B`` a coin toss
+    between black and blue, and ``DOT``-style near-misses would silently turn
+    into colours.
+    """
+    return word.lower() if word.upper() in PEN_COLORS else None
+
 
 def color_at(palette: str, index: int) -> str | None:
     """The *index*-th colour of *palette*, wrapping round; None if unset."""

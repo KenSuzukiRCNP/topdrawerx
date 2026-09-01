@@ -16,6 +16,23 @@ from ._util import choice, numbers, strip_noise
 
 DASH_NAMES = ("SOLID", "DASHES", "DOTS", "DOTDASH")
 
+#: Spellings the prefix matcher cannot settle on its own.  DOT is the one that
+#: matters: it is what old files write, and it sits exactly between DOTS and
+#: DOTDASH.
+DASH_ALIASES = {"DOT": "dots", "DOTTED": "dots", "DASH": "dashes", "DASHED": "dashes"}
+
+#: The plotter numbered its line patterns.  Only 1 appears in the files this
+#: was built from; the rest follow the manual's order.
+DASH_NUMBERS = {1: "solid", 2: "dots", 3: "dashes", 4: "dotdash"}
+
+
+def pattern_from(word: str) -> str:
+    """Resolve a line pattern by name, alias or legacy number."""
+    key = word.upper()
+    if key in DASH_ALIASES:
+        return DASH_ALIASES[key]
+    return choice(word, DASH_NAMES, "pattern")
+
 HATCH_NAMES = (
     "NONE",
     "DIAGONAL",
@@ -95,6 +112,12 @@ def set_limits(ctx: Context, args: list[Token]) -> None:
 def set_scale(ctx: Context, args: list[Token]) -> None:
     """Switch an axis between linear and logarithmic."""
     args = strip_noise(args)
+    if any(t.is_word and t.upper == "Z" for t in args):
+        # A legacy contour file scales its third axis.  Nothing here draws one
+        # yet, so record the request rather than refusing the line.
+        ctx.state.ignored["SCALE Z"] = " ".join(t.text for t in args)
+        ctx.warn("SET SCALE Z noted; there is no third axis to scale yet")
+        return
     axes = [AXES[t.upper] for t in args if t.is_word and t.upper in AXES]
     modes = [t.upper for t in args if t.is_word and t.upper not in AXES]
     if not modes:
@@ -122,22 +145,60 @@ def set_order(ctx: Context, args: list[Token]) -> None:
 
 
 # -- style --------------------------------------------------------------
-@SETTERS.define("SYMBOL", min_abbrev=3, usage="SET SYMBOL <name>|<legacy code, e.g. 5O>")
+@SETTERS.define(
+    "SYMBOL", min_abbrev=3, usage="SET SYMBOL <name>|<legacy code, e.g. 5O> [SIZE <points>]"
+)
 def set_symbol(ctx: Context, args: list[Token]) -> None:
-    """Choose the plotting symbol, by name or by legacy marker code."""
-    words = [t.text for t in args]
-    if not words:
+    """Choose the plotting symbol, by name or by legacy marker code.
+
+    ``SIZE`` is accepted here as well as on its own, because old files write
+    ``SET SYMBOL 9P SIZE=1`` on one line.  A size of zero draws no symbol,
+    which is how a legacy file plots a fit's curve without its points.
+    """
+    name: str | None = None
+    expect_size = False
+    for tok in args:
+        if tok.upper == "SIZE":
+            expect_size = True
+            continue
+        if expect_size:
+            if not tok.is_number:
+                raise ArgumentError("SET SYMBOL SIZE needs a number")
+            ctx.state.style.size = tok.value
+            expect_size = False
+            continue
+        if name is None:
+            name = tok.text
+        else:
+            raise ArgumentError(f"SET SYMBOL: unexpected {tok.text!r}")
+    if expect_size:
+        raise ArgumentError("SET SYMBOL SIZE needs a number")
+    if name is None:
         raise ArgumentError(f"SET SYMBOL needs a name: {', '.join(s.lower() for s in SYMBOL_NAMES)}")
-    ctx.state.style.symbol = symbol_from(words[0])
+    ctx.state.style.symbol = symbol_from(name)
 
 
 @SETTERS.define("PATTERN", min_abbrev=3, usage="SET PATTERN SOLID|DASHES|DOTS|DOTDASH")
 def set_pattern(ctx: Context, args: list[Token]) -> None:
     """Choose the line style for JOIN and HISTOGRAM."""
-    words = [t.text for t in args if t.is_word]
-    if not words:
-        raise ArgumentError("SET PATTERN needs a style: solid, dashes, dots, dotdash")
-    ctx.state.style.dash = choice(words[0], DASH_NAMES, "pattern")
+    for tok in args:
+        if tok.is_number:
+            ctx.state.style.dash = _dash_number(ctx, tok.value)
+            return
+        if tok.is_word:
+            ctx.state.style.dash = pattern_from(tok.text)
+            return
+    raise ArgumentError("SET PATTERN needs a style: solid, dashes, dots, dotdash")
+
+
+def _dash_number(ctx: Context, value: float) -> str:
+    dash = DASH_NUMBERS.get(int(value))
+    if dash is None:
+        raise ArgumentError(
+            f"no line pattern numbered {value:g}; "
+            + ", ".join(f"{n}={d}" for n, d in DASH_NUMBERS.items())
+        )
+    return dash
 
 
 @SETTERS.define("COLOR", min_abbrev=3, usage="SET COLOR <name>")
@@ -204,6 +265,18 @@ def _inert(name: str, note: str):
 
 _inert("DEVICE", "the output format comes from the file name")
 _inert("INTENSITY", "use SET WIDTH instead")
+_inert("CHARACTER", "'!' and '#' start a comment, and are not configurable")
+
+
+@SETTERS.define("BAR", min_abbrev=3, usage="SET BAR SIZE <points>")
+def set_bar(ctx: Context, args: list[Token]) -> None:
+    """Put caps of the given size on the error bars; zero is a bare bar."""
+    nums = numbers(strip_noise(args))
+    if len(nums) != 1:
+        raise ArgumentError("SET BAR needs one number, e.g. SET BAR SIZE 3")
+    if nums[0] < 0:
+        raise ArgumentError("SET BAR SIZE cannot be negative")
+    ctx.state.style.bar = nums[0]
 
 
 @SETTERS.define("FONT", min_abbrev=3, usage="SET FONT [DUPLEX|SIMPLEX|<family>] [SIZE <points>]")
@@ -219,7 +292,12 @@ def set_font(ctx: Context, args: list[Token]) -> None:
     for tok in args:
         if tok.is_number:
             if not expect_size:
-                raise ArgumentError("SET FONT: say SIZE before the number")
+                # SET FONT DUPLEX 2.  On a plotter that was the stroke count --
+                # how many times the pen retraced each line to make it bolder --
+                # not a size, and there is nothing here to retrace.  Guessing it
+                # is a size would give 2-point text, so say so and move on.
+                ctx.warn(f"SET FONT: ignoring {tok.text!r}; say SIZE to set the text size")
+                continue
             ctx.state.style.font_size = tok.value
             expect_size = False
         elif tok.upper == "SIZE":

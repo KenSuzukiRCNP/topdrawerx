@@ -53,6 +53,10 @@ class Style:
     font_size: float | None = None
     #: Hatch pattern for filled areas (SET HATCH); "none" for a plain fill.
     hatch: str = "none"
+    #: Error-bar cap length in points — ``SET BAR SIZE``.  Zero, the default, is
+    #: a bare bar, which is what a physics journal wants and what the plotter
+    #: drew; old files that asked for caps get them.
+    bar: float = 0.0
 
 
 SIDES = ("TOP", "BOTTOM", "LEFT", "RIGHT")
@@ -101,6 +105,24 @@ class Labels:
 
     def to_dict(self) -> dict:
         return {"size": self.size, "on": dict(self.on)}
+
+
+@dataclass
+class Border:
+    """The frame's own four lines — ``SET AXIS``.
+
+    Separate from :class:`Ticks`: a panel that shares its neighbour's axis
+    wants the ticks without a second line down the join, and an old file that
+    says ``SET AXIS ALL OFF`` wants bare data with no box at all.
+    """
+
+    on: dict[str, bool] = field(default_factory=lambda: {side: True for side in SIDES})
+
+    def copy(self) -> "Border":
+        return Border(dict(self.on))
+
+    def to_dict(self) -> dict:
+        return {"on": dict(self.on)}
 
 
 @dataclass
@@ -155,8 +177,10 @@ class State:
     #: What NEW FRAME goes back to.  PERMANENT updates these as well as the
     #: current settings, which is how "this plot" and "every plot" stay apart:
     #: a style sets the baseline, and a later per-frame tweak does not stick.
+    border: Border = field(default_factory=Border)
     ticks_base: Ticks = field(default_factory=Ticks)
     labels_base: Labels = field(default_factory=Labels)
+    border_base: Border = field(default_factory=Border)
     legend: Legend = field(default_factory=Legend)
     order: tuple[str, ...] = DEFAULT_ORDER
     #: Page layout.  ``zone`` is (columns, rows) or None; ``window`` is an
@@ -182,8 +206,10 @@ class State:
             style=replace(self.style),
             ticks=self.ticks.copy(),
             labels=self.labels.copy(),
+            border=self.border.copy(),
             ticks_base=self.ticks_base.copy(),
             labels_base=self.labels_base.copy(),
+            border_base=self.border_base.copy(),
             legend=self.legend.copy(),
             order=tuple(self.order),
             page=self.page.copy(),
@@ -207,5 +233,6 @@ class State:
         carried.titles = {}
         carried.ticks = self.ticks_base.copy()
         carried.labels = self.labels_base.copy()
+        carried.border = self.border_base.copy()
         carried.palette_index = -1  # each frame starts at the top of the palette
         return carried

@@ -7,9 +7,18 @@ the frame, with a pair of coordinates it puts text on the plot::
     TITLE BOTTOM '$p_{K^-}$  (GeV/c)'
     TITLE 8.0 4.5 'preliminary' ANGLE 30 SIZE 14
     TITLE FRAME 0.05 0.92 'this run'        (0-1 across the frame)
+    TITLE 2.5 7.0 PAGE 'fig. 3'             (inches on the paper)
 
 The manual puts the leftmost character at the coordinates given; ``CENTER``
 centres it there instead.
+
+Placed coordinates are read as *data* unless ``FRAME`` or ``PAGE`` says
+otherwise.  This is the one place tdx deliberately reads an old file
+differently: the original measured a bare pair of numbers in inches on the
+paper, but data coordinates are what you want nine times in ten, and a label
+that does not follow its peak when the limits change is a nuisance.  An old
+file that meant inches wants ``PAGE`` added; ``DATA`` is accepted, and says
+out loud what already happens.
 
 A legacy file writes accented and Greek text with a ``CASE`` line under it::
 
@@ -26,11 +35,15 @@ from __future__ import annotations
 from ..display import Text
 from ..errors import ArgumentError
 from ..lexer import Token
+from ..palettes import pen_color
 from ..registry import COMMANDS
 from ..session import Context
 from ..state import TITLE_SLOTS
 from ..text import apply_case
-from ._util import choice
+from ._util import choice, text_size
+
+#: Where a placed string's two numbers are measured.
+COORD_SYSTEMS = {"DATA": "data", "FRAME": "frame", "PAGE": "page", "INCHES": "page"}
 
 
 def _set_title(ctx: Context, target, text: str) -> None:
@@ -50,7 +63,10 @@ def _get_title(ctx: Context, target) -> str:
 @COMMANDS.define(
     "TITLE",
     min_abbrev=3,
-    usage="TITLE [TOP|BOTTOM|LEFT|RIGHT] '<text>' | TITLE [FRAME] <x> <y> '<text>' [ANGLE n] [SIZE n] [CENTER]",
+    usage=(
+        "TITLE [TOP|BOTTOM|LEFT|RIGHT] '<text>' | "
+        "TITLE <x> <y> [DATA|FRAME|PAGE] '<text>' [ANGLE n] [SIZE n] [CENTER] [<colour>]"
+    ),
 )
 def cmd_title(ctx: Context, args: list[Token]) -> None:
     """Label a side of the frame, or put text at a point on it."""
@@ -60,7 +76,8 @@ def cmd_title(ctx: Context, args: list[Token]) -> None:
     angle = 0.0
     size: float | None = None
     align = "left"
-    frame_coords = False
+    system = "data"
+    color: str | None = None
     expect: str | None = None
 
     for tok in args:
@@ -71,7 +88,7 @@ def cmd_title(ctx: Context, args: list[Token]) -> None:
             if expect == "angle":
                 angle = tok.value
             elif expect == "size":
-                size = tok.value
+                size = text_size(tok.value, ctx.state.style.font_size)
             else:
                 coords.append(tok.value)
             expect = None
@@ -83,8 +100,12 @@ def cmd_title(ctx: Context, args: list[Token]) -> None:
             expect = "size"
         elif word in ("CENTER", "CENTRE", "CENTERED"):
             align = "center"
-        elif word == "FRAME":
-            frame_coords = True
+        elif word in ("RIGHTJUSTIFY", "RJUSTIFY"):
+            align = "right"
+        elif word in COORD_SYSTEMS:
+            system = COORD_SYSTEMS[word]
+        elif pen_color(word):
+            color = pen_color(word)
         else:
             slot = choice(tok.text, TITLE_SLOTS, "title position").upper()
 
@@ -104,9 +125,9 @@ def cmd_title(ctx: Context, args: list[Token]) -> None:
         text=text,
         size=size,
         angle=angle,
-        color=ctx.state.style.color,
+        color=color or ctx.state.style.color,
         align=align,
-        frame_coords=frame_coords,
+        coords=system,
     )
     ctx.frame.add(item)
     ctx.last_title = (item, "", text)

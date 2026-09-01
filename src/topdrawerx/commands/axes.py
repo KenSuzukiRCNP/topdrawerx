@@ -1,7 +1,9 @@
-"""Axis furniture: ``SET TICKS`` and ``SET LABELS``.
+"""Axis furniture: ``SET AXIS``, ``SET TICKS`` and ``SET LABELS``.
 
-Both follow the original's shape — a list of qualifiers, no punctuation::
+All three follow the original's shape — a list of qualifiers, no punctuation::
 
+    SET AXIS ALL OFF
+    SET AXIS BOTTOM ON LEFT ON
     SET TICKS SIZE 0.08 LONG 3 ALL ON
     SET TICKS TOP OFF RIGHT OFF
     SET LABELS SIZE 11 LEFT ON BOTTOM ON PERMANENT
@@ -92,6 +94,24 @@ def _parse_sides(
         # "SET TICKS TOP" with no ON/OFF reads as turning it on.
         apply(True)
     return permanent
+
+
+@SETTERS.define(
+    "AXIS",
+    min_abbrev=3,
+    usage="SET AXIS [ALL|X|Y|TOP|BOTTOM|LEFT|RIGHT] [ON|OFF] [PERMANENT]",
+)
+def set_axis(ctx: Context, args: list[Token]) -> None:
+    """Draw or hide the frame's own lines, side by side.
+
+    The ticks are not affected: a stacked pair of panels usually wants the
+    ticks on the shared edge but only one line down it.
+    """
+    if not args:
+        raise ArgumentError("SET AXIS needs sides, e.g. SET AXIS ALL OFF")
+    permanent = _parse_sides(ctx, args, ctx.state.border, what="AXIS", numbers={})
+    if permanent:
+        ctx.state.border_base = ctx.state.border.copy()
 
 
 @SETTERS.define(
