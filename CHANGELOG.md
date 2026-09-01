@@ -3,6 +3,34 @@
 Versions follow the milestones the project was built in. Until 1.0 the command
 grammar may still change; anything that does change is listed here.
 
+## Unreleased — legacy file support
+
+Driven by a corpus of real 1990s–2010s `.top` files rather than by the manual:
+the ranking of what to implement comes from running them.
+
+- `SET FILE INPUT <file>` reads another file here — the idiom nearly every old
+  file uses to keep its numbers next door. `INCLUDE '<file>'` is tdx's own
+  spelling of the same thing. The included file may hold data, commands or
+  both, so the common practice of factoring a figure's axes and labels into a
+  shared `_frame.top` works. Names resolve beside the file that mentions them,
+  then in the current directory, so a figure directory can be moved or run
+  from anywhere. Nesting works; a cycle and runaway depth are errors.
+  Inclusion happens at replay, so the session stays a script that *refers* to
+  your data: re-running picks up an edited data file.
+- `READ` now resolves its file name the same way, and reports an unreadable
+  file as a normal error instead of an exception.
+- `tdx --report <files>` runs the files leniently and ranks what they needed
+  that tdx does not have, most used first, with examples and a per-file line.
+  Unlike `--check`, which only reads the first word of each line, it sees
+  qualifiers, symbol codes and data that never arrived — and it follows
+  includes. This is what the roadmap is now made of.
+- A line starting with `(` is a comment, as in the original, where a block was
+  disabled by putting one in front of every line.
+- **Fixed**: in a lenient run, an error raised below the command handler (a
+  malformed data row, a fit that would not converge) carried no line number,
+  so the run could not tell which line to skip and gave up on the whole file.
+  One bad line used to cost a whole figure.
+
 ## 0.6.2 — fits and splines
 
 0.6.0 and 0.6.1 were tagged but never published: the version strings in

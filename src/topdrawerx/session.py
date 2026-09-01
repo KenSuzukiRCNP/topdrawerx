@@ -50,6 +50,16 @@ class Context:
     #: Fit results produced during this replay, newest last.  Kept so the
     #: Python API can reach the numbers, not only the printed summary.
     fits: list = field(default_factory=list)
+    #: Directory that relative file names are resolved against — the directory
+    #: of the script being run, so a figure directory can be moved as a whole.
+    #: Inside an included file it is that file's directory.
+    base_dir: object = None
+    #: Files currently being included, outermost first.  Guards against a file
+    #: that includes itself and against runaway nesting.
+    include_stack: tuple = ()
+    #: True while a lenient run is in progress.  An included file consults it:
+    #: a line it cannot execute is a warning, not the loss of the whole file.
+    lenient: bool = False
 
     @property
     def frame(self) -> Frame:
@@ -106,10 +116,16 @@ class Replay:
 class Session:
     """A live tdx session: the log, the replay, and the resulting frames."""
 
-    def __init__(self) -> None:
+    def __init__(self, base_dir: object = None) -> None:
         self.log: list[str] = []
         #: Lines a lenient run could not execute (see :meth:`run`).
         self.skipped: list[str] = []
+        #: Where ``SET FILE INPUT`` and ``READ`` look for a relative name.  The
+        #: CLI sets it to the directory of the script it is running.
+        self.base_dir = base_dir
+        #: Sticky across replays: a file loaded leniently must stay lenient, or
+        #: a command typed afterwards would replay it strictly and lose it.
+        self.lenient = False
         self.running = True
         self._replay = Replay([Frame()], State(), DataBuffer(), [])
         self._refresh()
@@ -156,6 +172,7 @@ class Session:
         picture missing one feature beats no picture at all.  The comment keeps
         the omission visible, including in whatever ``SAVE`` writes out.
         """
+        self.lenient = self.lenient or lenient
         messages: list[str] = []
         batch: list[tuple[int, str]] = []
 
@@ -274,6 +291,8 @@ class Session:
             buffer=self._replay.buffer,
             frames=self._replay.frames,
             session=self,
+            base_dir=self.base_dir,
+            lenient=self.lenient,
         )
 
     def _refresh(self) -> None:
@@ -282,7 +301,14 @@ class Session:
 
 def replay(lines: list[str], session: "Session | None" = None) -> Replay:
     """Execute *lines* from a clean state and return the resulting frames."""
-    ctx = Context(state=State(), buffer=DataBuffer(), frames=[Frame()], session=session)
+    ctx = Context(
+        state=State(),
+        buffer=DataBuffer(),
+        frames=[Frame()],
+        session=session,
+        base_dir=getattr(session, "base_dir", None),
+        lenient=getattr(session, "lenient", False),
+    )
     for lineno, raw in enumerate(lines, start=1):
         # The cached classifier rather than scan_line: replay runs over the
         # same lines again and again, and this is the hot loop.
@@ -294,7 +320,16 @@ def replay(lines: list[str], session: "Session | None" = None) -> Replay:
             ctx.buffer.add_row([t.value for t in tokens], lineno)
             continue
         cmd = COMMANDS.resolve(tokens[0].text, lineno)
-        cmd.handler(ctx, list(tokens[1:]))
+        try:
+            cmd.handler(ctx, list(tokens[1:]))
+        except TdxError as exc:
+            # Attribute anything raised deeper (a data error, a fit that would
+            # not converge) to the line being executed.  Without a line number
+            # a lenient run cannot decide which line to skip, and gives up on
+            # the whole file -- which is how one bad line used to lose a figure.
+            if exc.lineno is None:
+                exc.lineno = lineno
+            raise
     ctx.frame.apply_state(ctx.state)
     # Placement is the last step: it needs every frame's final zone/window, and
     # doing it here means a frame always knows where it sits on the page.

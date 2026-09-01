@@ -27,7 +27,10 @@ from enum import Enum
 
 from .errors import LexError
 
-COMMENT_PREFIXES = ("!", "#", ";")
+# '(' is the original's comment character: legacy files comment a block out by
+# putting one in front of every line.  Like '#', it only comments at the start
+# of a line, never part-way along one.
+COMMENT_PREFIXES = ("!", "#", ";", "(")
 #: Characters that start a comment part-way along a line.  '#' is not one of
 #: them: it starts colours (#ff8800) and is only a comment at the line start.
 INLINE_COMMENT = ("!", ";")

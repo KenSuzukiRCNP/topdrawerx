@@ -68,6 +68,7 @@ tdx                          # interactive, with a live plot window
 tdx figure.tdx               # run a file, then stay interactive
 tdx figure.tdx -o fig.pdf    # batch: run it and write the figure
 tdx --check old/*.top        # what would these legacy files need?
+tdx --report old/*.top       # run them, and rank what they need
 ```
 
 At the prompt:
@@ -135,10 +136,16 @@ TITLE TOP 'K2-3P R D2-3X0C12+3'      →   K⁻p → D⁻Ξ_c⁺
 CASE     ' X XL W  X XFXLXX X'
 ```
 
+`SET FILE INPUT run411.dat` works, so a figure that keeps its numbers in the
+file next door plots without being touched; names resolve beside the file that
+mentions them, and a shared `_frame.top` full of axis settings is pulled in the
+same way.
+
 Commands topdrawerx does not know are skipped with a note, and the file still
-plots; `--strict` turns that off. `tdx --check <files>` reports which commands a
-directory of old files actually uses — which is how the implementation order
-gets decided.
+plots; `--strict` turns that off. `tdx --report <files>` runs a directory of old
+files and ranks what they needed that topdrawerx lacks, worst first — which is
+how the implementation order gets decided. (`--check` is the cheaper version
+that only reads them.)
 
 Being faithful to the original is a nice-to-have, not the goal: where the 1978
 constraint and the 2026 user disagree, the user wins.
@@ -153,7 +160,7 @@ constraint and the 2026 user disagree, the user wins.
 
 ## Status and scope
 
-Version 0.x: working, tested (187 tests), and used for real figures, but the
+Version 0.x: working, tested (216 tests), and used for real figures, but the
 grammar may still move. Planned next: `CONTOUR` with simple 3-D data, then a
 numpy API and a Jupyter cell magic. Deliberately not planned:
 control flow (`IF`, `REPEAT`) — Python is the better scripting language and the

@@ -24,6 +24,7 @@ comment, and `!` or `;` also start one part-way along a line.
 | **HEL**P<br>`HELP [<command>]` | List the commands, or explain one of them. |
 | **HIST**OGRAM<br>`HISTOGRAM [FILL]` | Draw the data as a step histogram; X values are bin centres. |
 | **HISTOR**Y<br>`HISTORY` | Show the commands that built the current picture. |
+| **INC**LUDE<br>`INCLUDE '<file>'` | Run another file's lines here (same as SET FILE INPUT). |
 | **JOI**N<br>`JOIN [SOLID\|DASHES\|DOTS\|DOTDASH]` | Connect the data points with a line. |
 | **LEG**END<br>`LEGEND '<text>' \| LEGEND [TOP\|BOTTOM] [LEFT\|RIGHT] \| LEGEND AT <x> <y> \| LEGEND OFF \| LEGEND BOX` | Name the thing just drawn, or place the key. |
 | **LIS**T<br>`LIST [<n>]` | List the data points currently in the buffer (as in the original). |
@@ -47,6 +48,7 @@ comment, and `!` or `;` also start one part-way along a line.
 | --- | --- |
 | SET **COL**OR<br>`SET COLOR <name>` | Set the drawing colour (any CSS/matplotlib colour name or #rrggbb). |
 | SET **DEV**ICE<br>`SET DEVICE ...` | Accepted for compatibility; the output format comes from the file name. |
+| SET **FIL**E<br>`SET FILE INPUT <file>` | Read another file here — data, commands, or both. |
 | SET **FIL**L<br>`SET FILL ON\|OFF` | Draw filled symbols instead of open ones. |
 | SET **FON**T<br>`SET FONT [DUPLEX\|SIMPLEX\|<family>] [SIZE <points>]` | Choose the font family, and optionally the base text size. |
 | SET **HAT**CH<br>`SET HATCH NONE\|DIAGONAL\|CROSS\|DOTS\|...` | Choose the shading pattern for filled areas (BOX, HISTOGRAM FILL). |

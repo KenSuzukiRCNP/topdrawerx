@@ -13,7 +13,8 @@ lines, so the plot file and the data file can live apart.
 from __future__ import annotations
 
 from ..data import read_table
-from ..errors import ArgumentError
+from ..errors import ArgumentError, TdxError
+from ..include import resolve
 from ..lexer import Token
 from ..registry import COMMANDS
 from ..session import Context
@@ -30,6 +31,13 @@ def cmd_read(ctx: Context, args: list[Token]) -> None:
         ctx.buffer.set_order(tuple(roles))
         ctx.state.order = tuple(roles)
     ctx.buffer.clear()
-    rows = read_table(path, len(ctx.buffer.order))
+    # Resolved beside the script, like an include: a figure directory that
+    # names its data files should work from wherever tdx was started.
+    try:
+        rows = read_table(str(resolve(ctx, path)), len(ctx.buffer.order))
+    except OSError as exc:
+        # An unreadable file is the user's mistake, not a crash: as a TdxError
+        # it can be reported with its line and skipped by a lenient run.
+        raise TdxError(f"cannot read {path!r}: {exc.strerror or exc}", ctx.lineno) from None
     for row in rows:
         ctx.buffer.add_row(row, ctx.lineno)

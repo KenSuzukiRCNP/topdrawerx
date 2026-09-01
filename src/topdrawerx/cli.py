@@ -11,6 +11,7 @@ Output format comes from the file name.  There is no SET DEVICE to get wrong.
 from __future__ import annotations
 
 import argparse
+import pathlib
 import sys
 
 from .errors import TdxError
@@ -22,6 +23,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("files", nargs="*", help="script(s) to run")
     parser.add_argument("-o", "--output", help="write the figure here and exit (.pdf/.png/.svg)")
     parser.add_argument("--check", action="store_true", help="report command coverage and exit")
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="run the files and rank what they need that tdx lacks, then exit",
+    )
     parser.add_argument("--no-window", action="store_true", help="do not open a plot window")
     parser.add_argument(
         "--strict",
@@ -42,18 +48,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"tdx {__version__}")
         return 0
 
-    if args.check:
-        from .compat import report
+    if args.check or args.report:
+        from . import compat
 
+        flag = "--report" if args.report else "--check"
         if not args.files:
-            print("--check needs at least one file", file=sys.stderr)
+            print(f"{flag} needs at least one file", file=sys.stderr)
             return 2
-        print(report(args.files))
+        print(compat.run_report(args.files) if args.report else compat.report(args.files))
         return 0
 
     session = Session()
     try:
         for path in args.files:
+            # Relative names inside the script resolve beside the script, so a
+            # figure directory can be run from anywhere and still find its data.
+            session.base_dir = pathlib.Path(path).parent
             with open(path, "r", encoding="utf-8") as fh:
                 for message in session.run(fh.read(), lenient=not args.strict):
                     print(message)

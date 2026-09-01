@@ -6,3 +6,6 @@ build/
 dist/
 out/
 .DS_Store
+
+# Real .top files used to drive legacy support; not mine to publish.
+legacy/
