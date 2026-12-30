@@ -3,7 +3,7 @@
 Versions follow the milestones the project was built in. Until 1.0 the command
 grammar may still change; anything that does change is listed here.
 
-## Unreleased — legacy file support
+## 0.7.0 — legacy file support
 
 Driven by a corpus of real 1990s–2010s `.top` files rather than by the manual:
 the ranking of what to implement comes from running them.
